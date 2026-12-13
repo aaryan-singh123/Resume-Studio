@@ -1,0 +1,334 @@
+<!-- Settings.html: Security, Template Settings, Database Health, and Backup & Restore -->
+<section id="view-settings" class="app-view">
+  <!-- External Host / Netlify Cloud Sync Card -->
+  <div class="card mb-4 hidden" id="set-cloud-sync-card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Cloud Backend Sync (Netlify &harr; Google Sheets &amp; Drive)</h2>
+        <p class="card-subtitle">Share this setup link to open your Netlify Resume Studio on mobile or another device already connected to your Google Sheets backend</p>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <input type="url" class="form-control" id="set-gas-url" style="flex:1; min-width:240px;" placeholder="https://script.google.com/macros/s/.../exec" />
+      <button class="btn btn-sm btn-primary" onclick="RS.settings.updateGasUrl()">Update Backend URL</button>
+      <button class="btn btn-sm" onclick="RS.settings.copyDeviceSyncLink()"><i data-lucide="share-2"></i><span>Copy Device Sync Link</span></button>
+    </div>
+  </div>
+
+  <div class="grid-2" style="align-items:start;">
+    <!-- Application & PDF Settings -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Application &amp; PDF Settings</h2>
+          <p class="card-subtitle">PDF template defaults, security timeout, and optional AI key</p>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Default Paper Size</label>
+          <select class="form-control" id="set-paper">
+            <option value="letter">US Letter (8.5 × 11 in — AKS_IT.pdf)</option>
+            <option value="a4">A4 (210 × 297 mm)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">PDF Engine</label>
+          <select class="form-control" id="set-engine">
+            <option value="vector">Vector PDF Engine (Exact Layout &amp; Links)</option>
+            <option value="gdocs">Google Docs Engine (Full Unicode)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Session Timeout (Minutes)</label>
+          <input type="number" class="form-control" id="set-timeout" min="15" max="1440" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Backup Reminder Interval (Days)</label>
+          <input type="number" class="form-control" id="set-bkp-days" min="1" max="365" />
+        </div>
+        <div class="form-group full">
+          <label class="checkbox-row"><input type="checkbox" id="set-tel-link" /> Make phone number a clickable <code>tel:</code> link in Soft Copy PDF</label>
+        </div>
+        <div class="form-group full">
+          <label class="checkbox-row"><input type="checkbox" id="set-proj-dates" /> Show project start/end dates beside project titles in PDF</label>
+        </div>
+        <div class="form-group full">
+          <label class="checkbox-row"><input type="checkbox" id="set-ai-enabled" /> Enable optional Gemini AI helper in Job Description Analyzer</label>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Gemini API Key (Stored securely in Script Properties)</label>
+          <input type="password" class="form-control" id="set-gemini-key" placeholder="Leave blank to keep existing key" autocomplete="off" />
+          <span class="form-hint" id="set-gemini-status"></span>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+        <button class="btn btn-primary" id="set-save-btn" onclick="RS.settings.saveSettings(this)"><i data-lucide="save"></i><span>Save Settings</span></button>
+      </div>
+    </div>
+
+    <!-- Account Security -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Security &amp; Credentials</h2>
+          <p class="card-subtitle">Single-user owner access &amp; recovery key</p>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Current Password</label>
+        <input type="password" class="form-control" id="sec-cur-pw" autocomplete="current-password" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">New Password (min 8 chars)</label>
+        <input type="password" class="form-control" id="sec-new-pw" minlength="8" autocomplete="new-password" />
+      </div>
+      <button class="btn btn-primary btn-sm" id="sec-pw-btn" onclick="RS.settings.changePassword(this)">Update Password</button>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:18px 0;" />
+
+      <div class="form-group">
+        <label class="form-label">Rotate Recovery Key</label>
+        <input type="text" class="form-control" id="sec-new-rec" placeholder="New secret recovery phrase (min 6 chars)" />
+      </div>
+      <button class="btn btn-sm" id="sec-rec-btn" onclick="RS.settings.rotateRecoveryKey(this)">Update Recovery Key</button>
+    </div>
+  </div>
+
+  <!-- Backup & Restore -->
+  <div class="card mt-4">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Backup &amp; Restore</h2>
+        <p class="card-subtitle" id="backup-last-date-label">Export complete JSON backup or safely restore records</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-sm" id="bkp-dl-btn" onclick="RS.settings.exportBackup(false, this)"><i data-lucide="download"></i><span>Download JSON Backup</span></button>
+        <button class="btn btn-sm btn-primary" id="bkp-cloud-btn" onclick="RS.settings.exportBackup(true, this)"><i data-lucide="cloud-upload"></i><span>Save Cloud Backup to Drive &amp; Download</span></button>
+      </div>
+    </div>
+
+    <!-- External Host / Netlify Cloud Sync Card -->
+  <div class="card mb-4 hidden" id="set-cloud-sync-card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Cloud Backend Sync (Netlify &harr; Google Sheets &amp; Drive)</h2>
+        <p class="card-subtitle">Share this setup link to open your Netlify Resume Studio on mobile or another device already connected to your Google Sheets backend</p>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <input type="url" class="form-control" id="set-gas-url" style="flex:1; min-width:240px;" placeholder="https://script.google.com/macros/s/.../exec" />
+      <button class="btn btn-sm btn-primary" onclick="RS.settings.updateGasUrl()">Update Backend URL</button>
+      <button class="btn btn-sm" onclick="RS.settings.copyDeviceSyncLink()"><i data-lucide="share-2"></i><span>Copy Device Sync Link</span></button>
+    </div>
+  </div>
+
+  <div class="grid-2" style="align-items:start;">
+      <div>
+        <div class="form-group">
+          <label class="form-label">Import &amp; Validate Backup JSON File</label>
+          <input type="file" class="form-control" accept=".json,application/json" onchange="RS.settings.handleBackupFile(this)" />
+        </div>
+        <div id="backup-import-preview"></div>
+      </div>
+
+      <div>
+        <div class="font-semibold text-sm mb-2">Recent Backup Logs</div>
+        <div id="backup-logs-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Database Diagnostics -->
+  <div class="card mt-4">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Google Sheets &amp; Drive Diagnostics</h2>
+        <p class="card-subtitle">Verify all 20 required database sheets without modifying existing records</p>
+      </div>
+      <button class="btn btn-sm" id="db-verify-btn" onclick="RS.settings.verifyDb(this)"><i data-lucide="database"></i><span>Verify 20 Sheets &amp; Drive</span></button>
+    </div>
+    <div id="db-health-output"></div>
+  </div>
+</section>
+
+<script>
+window.RS_VIEWS = window.RS_VIEWS || {};
+window.RS_VIEWS.settings = {
+  title: 'Settings & Backup',
+  subtitle: 'Application configuration, owner security, JSON backup & database diagnostics',
+  render: function () { RS.settings.populate(); }
+};
+
+RS.settings = {
+  _pendingBackupJson: '',
+
+  populate: function () {
+    var s = RS.state.settings || {};
+    var cloudCard = document.getElementById('set-cloud-sync-card');
+    if (cloudCard) {
+      cloudCard.classList.toggle('hidden', !RS.api.isExternalHost());
+      var uInp = document.getElementById('set-gas-url');
+      if (uInp) uInp.value = RS.api.getBackendUrl();
+    }
+    document.getElementById('set-paper').value = s.defaultPaperSize || 'letter';
+    document.getElementById('set-engine').value = s.defaultPdfEngine || 'vector';
+    document.getElementById('set-timeout').value = s.sessionTimeoutMinutes || 120;
+    document.getElementById('set-bkp-days').value = s.backupReminderDays || 14;
+    document.getElementById('set-tel-link').checked = s.includePhoneTelLink !== false;
+    document.getElementById('set-proj-dates').checked = !!s.showProjectDates;
+    document.getElementById('set-ai-enabled').checked = !!s.aiEnabled;
+    document.getElementById('set-gemini-status').textContent = s.hasGeminiKey ? 'A server-side Gemini API key is currently stored in Script Properties.' : 'No Gemini API key configured (offline JD matcher active).';
+
+    var bInfo = RS.state.backupInfo || {};
+    document.getElementById('backup-last-date-label').textContent = bInfo.lastBackupAt
+      ? 'Last backup exported: ' + RS.ui.formatDateTime(bInfo.lastBackupAt)
+      : 'No backup exported yet — download your first backup.';
+
+    var logs = bInfo.logs || [];
+    var logsEl = document.getElementById('backup-logs-list');
+    if (logs.length === 0) {
+      logsEl.innerHTML = '<div class="text-xs muted">No backup history yet.</div>';
+    } else {
+      logsEl.innerHTML = logs.slice(0, 6).map(function (l) {
+        return '<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border);" class="text-xs">' +
+          '<span><strong>' + RS.ui.esc(l.backupType) + '</strong> · ' + RS.ui.esc(l.fileName) + '</span>' +
+          '<span class="muted">' + RS.ui.formatDateTime(l.createdAt) + '</span>' +
+        '</div>';
+      }).join('');
+    }
+    RS.ui.refreshIcons();
+  },
+
+  updateGasUrl: function () {
+    try {
+      RS.api.setBackendUrl(document.getElementById('set-gas-url').value);
+      RS.ui.toast('Cloud backend URL updated.', 'success');
+    } catch (err) { RS.ui.toast(err.message, 'error'); }
+  },
+
+  copyDeviceSyncLink: function () {
+    var gasUrl = RS.api.getBackendUrl();
+    if (!gasUrl) { RS.ui.toast('Connect a backend URL first.', 'warning'); return; }
+    var base = window.location.origin + window.location.pathname;
+    var link = base + '?api=' + encodeURIComponent(gasUrl);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () {
+        RS.ui.toast('Device sync link copied to clipboard.', 'success');
+      }).catch(function () {
+        RS.ui.openModal('Device Sync Link', '<input class="form-control" value="' + RS.ui.esc(link) + '" onclick="this.select()" readonly />', '<button class="btn" onclick="RS.ui.closeModal()">Close</button>', 'modal-sm');
+      });
+    } else {
+      RS.ui.openModal('Device Sync Link', '<input class="form-control" value="' + RS.ui.esc(link) + '" onclick="this.select()" readonly />', '<button class="btn" onclick="RS.ui.closeModal()">Close</button>', 'modal-sm');
+    }
+  },
+
+  saveSettings: function (btn) {
+    var payload = {
+      defaultPaperSize: document.getElementById('set-paper').value,
+      defaultPdfEngine: document.getElementById('set-engine').value,
+      sessionTimeoutMinutes: Number(document.getElementById('set-timeout').value || 120),
+      backupReminderDays: Number(document.getElementById('set-bkp-days').value || 14),
+      includePhoneTelLink: document.getElementById('set-tel-link').checked,
+      showProjectDates: document.getElementById('set-proj-dates').checked,
+      aiEnabled: document.getElementById('set-ai-enabled').checked,
+      geminiApiKey: document.getElementById('set-gemini-key').value.trim()
+    };
+    RS.ui.withBusyButton(btn, 'Saving...', function () {
+      return RS.api.authed('apiSaveSettings', payload).then(function (res) {
+        RS.state.settings = res.data.settings;
+        document.getElementById('set-gemini-key').value = '';
+        RS.settings.populate();
+        RS.ui.toast('Settings saved.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  changePassword: function (btn) {
+    var cur = document.getElementById('sec-cur-pw').value;
+    var nw = document.getElementById('sec-new-pw').value;
+    RS.ui.withBusyButton(btn, 'Updating...', function () {
+      return RS.api.authed('apiChangePassword', cur, nw).then(function () {
+        document.getElementById('sec-cur-pw').value = '';
+        document.getElementById('sec-new-pw').value = '';
+        RS.ui.toast('Password updated cleanly.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  rotateRecoveryKey: function (btn) {
+    var cur = document.getElementById('sec-cur-pw').value;
+    var rec = document.getElementById('sec-new-rec').value.trim();
+    if (!cur) { RS.ui.toast('Enter your Current Password above first.', 'warning'); return; }
+    RS.ui.withBusyButton(btn, 'Updating...', function () {
+      return RS.api.authed('apiUpdateRecoveryKey', cur, rec).then(function () {
+        document.getElementById('sec-new-rec').value = '';
+        RS.ui.toast('Recovery key rotated.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  exportBackup: function (saveToDrive, btn) {
+    RS.ui.withBusyButton(btn, 'Exporting...', function () {
+      return RS.api.authed('apiExportBackup', !!saveToDrive, '').then(function (res) {
+        var d = res.data;
+        RS.state.backupInfo = d.backupInfo;
+        RS.files.downloadTextFile(d.jsonString, d.fileName, 'application/json');
+        RS.settings.populate();
+        RS.ui.toast('Backup exported (' + d.fileName + ').', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  handleBackupFile: function (input) {
+    if (!input.files || !input.files[0]) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var jsonStr = String(reader.result || '');
+      RS.settings._pendingBackupJson = jsonStr;
+      RS.api.authed('apiPreviewBackupImport', jsonStr).then(function (res) {
+        var p = res.data;
+        document.getElementById('backup-import-preview').innerHTML =
+          '<div class="card" style="background:var(--bg-subtle); padding:14px;">' +
+            '<div class="font-semibold text-sm">Validated Backup (' + RS.ui.esc(RS.ui.formatDateTime(p.exportedAt)) + ')</div>' +
+            '<div class="text-xs muted mt-2">Incoming records: ' + p.totalIncoming + ' · Duplicate IDs detected: ' + p.totalDuplicates + '</div>' +
+            '<div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">' +
+              '<button class="btn btn-sm btn-primary" onclick="RS.settings.confirmRestore(\'merge\')">Restore New Only (Merge Safe)</button>' +
+              '<button class="btn btn-sm btn-danger" onclick="RS.settings.confirmRestore(\'replace\')">Full Replace Restore</button>' +
+            '</div>' +
+          '</div>';
+      }).catch(function (err) {
+        RS.ui.toast(err.message, 'error', 'Invalid Backup File');
+      });
+    };
+    reader.readAsText(input.files[0]);
+  },
+
+  confirmRestore: function (mode) {
+    var msg = mode === 'replace'
+      ? 'Full Replace will overwrite your current Master Library, Profiles, Drafts, and History with the backup file. Proceed?'
+      : 'Merge Restore will safely insert new records while skipping existing duplicate IDs. Proceed?';
+    RS.ui.confirm('Confirm Backup Restoration', msg, 'Confirm Restore', mode === 'replace').then(function (ok) {
+      if (!ok) return;
+      RS.api.authed('apiRestoreBackup', RS.settings._pendingBackupJson, mode, true).then(function (res) {
+        RS.ui.toast('Backup restored (' + res.data.stats.inserted + ' record(s) imported). Reloading workspace...', 'success');
+        document.getElementById('backup-import-preview').innerHTML = '';
+        RS.loadWorkspace();
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  verifyDb: function (btn) {
+    RS.ui.withBusyButton(btn, 'Checking...', function () {
+      return RS.api.authed('apiVerifyDatabaseHealth').then(function (res) {
+        var d = res.data;
+        document.getElementById('db-health-output').innerHTML =
+          '<div class="alert-banner alert-info">All <strong>' + d.totalSheets + '</strong> required Google Sheets tabs &amp; Drive folders verified cleanly.</div>' +
+          '<div class="chip-list">' + d.sheets.map(function (s) {
+            return '<span class="badge">' + RS.ui.esc(s.name) + ': ' + s.rowCount + '</span>';
+          }).join('') + '</div>';
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  }
+};
+</script>

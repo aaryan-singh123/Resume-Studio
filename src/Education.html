@@ -1,0 +1,119 @@
+<!-- Education.html -->
+<section id="view-education" class="app-view">
+  <div class="section-toolbar">
+    <div class="text-sm muted">Add Graduation, HSC, SSC, or diplomas. Select only the qualifications needed per resume profile.</div>
+    <button class="btn btn-primary" onclick="RS.education.openModal()"><i data-lucide="plus"></i><span>Add Education</span></button>
+  </div>
+  <div id="education-list" style="display:flex; flex-direction:column; gap:12px;"></div>
+</section>
+
+<script>
+window.RS_VIEWS = window.RS_VIEWS || {};
+window.RS_VIEWS.education = {
+  title: 'Education Library',
+  subtitle: 'Academic qualifications, boards, scores & display defaults',
+  render: function () { RS.education.renderList(); }
+};
+
+RS.education = {
+  renderList: function () {
+    var list = (RS.state.master.education || []).slice().sort(function (a, b) { return a.sortOrder - b.sortOrder; });
+    var el = document.getElementById('education-list');
+    if (list.length === 0) {
+      el.innerHTML = '<div class="empty-state"><h3>No Education Records</h3><p>Add your degree, HSC, and SSC qualifications here.</p><button class="btn btn-primary" onclick="RS.education.openModal()">Add Education</button></div>';
+      RS.ui.refreshIcons();
+      return;
+    }
+
+    el.innerHTML = list.map(function (ed, idx) {
+      var span = [ed.startYear, ed.passingYear].filter(Boolean).join(' – ');
+      return '<div class="card" style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">' +
+        '<div>' +
+          '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+            '<h3 class="card-title">' + RS.ui.esc(ed.degree) + (ed.specialization ? ' (' + RS.ui.esc(ed.specialization) + ')' : '') + '</h3>' +
+            (span ? '<span class="badge">' + RS.ui.esc(span) + '</span>' : '') +
+            (ed.isVisibleByDefault === false ? '<span class="badge badge-warning">Hidden by default</span>' : '<span class="badge badge-success">Shown by default</span>') +
+          '</div>' +
+          '<div class="text-sm muted mt-2">' + RS.ui.esc([ed.institution, ed.universityOrBoard].filter(Boolean).join(', ')) + (ed.scoreValue ? ' · ' + RS.ui.esc(ed.scoreType + ': ' + ed.scoreValue) : '') + '</div>' +
+          (ed.additionalDetails ? '<div class="text-xs muted mt-2">' + RS.ui.esc(ed.additionalDetails) + '</div>' : '') +
+        '</div>' +
+        '<div style="display:flex; gap:4px; align-items:center;">' +
+          (idx > 0 ? '<button class="icon-btn" onclick="RS.education.move(\'' + ed.id + '\', -1)" title="Move Up"><i data-lucide="arrow-up"></i></button>' : '') +
+          (idx < list.length - 1 ? '<button class="icon-btn" onclick="RS.education.move(\'' + ed.id + '\', 1)" title="Move Down"><i data-lucide="arrow-down"></i></button>' : '') +
+          '<button class="icon-btn" onclick="RS.education.openModal(\'' + ed.id + '\')" title="Edit"><i data-lucide="pencil"></i></button>' +
+          '<button class="icon-btn" onclick="RS.education.remove(\'' + ed.id + '\', \'' + RS.ui.esc(ed.degree) + '\')" title="Delete"><i data-lucide="trash-2"></i></button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    RS.ui.refreshIcons();
+  },
+
+  openModal: function (eduId) {
+    var ed = eduId ? (RS.state.master.education || []).filter(function (x) { return x.id === eduId; })[0] : null;
+    RS.ui.openModal(
+      ed ? 'Edit Education' : 'Add Education',
+      '<div class="form-grid">' +
+        '<div class="form-group full"><label class="form-label">Degree / Qualification <span class="req">*</span></label><input type="text" class="form-control" id="ed-deg" required value="' + RS.ui.esc(ed ? ed.degree : '') + '" placeholder="e.g., B.Sc. Information Technology" /></div>' +
+        '<div class="form-group"><label class="form-label">Institution Name <span class="req">*</span></label><input type="text" class="form-control" id="ed-inst" required value="' + RS.ui.esc(ed ? ed.institution : '') + '" /></div>' +
+        '<div class="form-group"><label class="form-label">University / Board</label><input type="text" class="form-control" id="ed-board" value="' + RS.ui.esc(ed ? ed.universityOrBoard : '') + '" placeholder="e.g., Mumbai University" /></div>' +
+        '<div class="form-group"><label class="form-label">Specialization</label><input type="text" class="form-control" id="ed-spec" value="' + RS.ui.esc(ed ? ed.specialization : '') + '" /></div>' +
+        '<div class="form-group"><label class="form-label">Start Year</label><input type="text" class="form-control" id="ed-sy" value="' + RS.ui.esc(ed ? ed.startYear : '') + '" placeholder="2024" /></div>' +
+        '<div class="form-group"><label class="form-label">Passing Year</label><input type="text" class="form-control" id="ed-py" value="' + RS.ui.esc(ed ? ed.passingYear : '') + '" placeholder="2027" /></div>' +
+        '<div class="form-group"><label class="form-label">Score Type</label><select class="form-control" id="ed-stype">' + ['Current SGPA', 'CGPA', 'SGPA', 'Percentage', 'GPA'].map(function (t) { return '<option' + (ed && ed.scoreType === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
+        '<div class="form-group"><label class="form-label">Score Value</label><input type="text" class="form-control" id="ed-sval" value="' + RS.ui.esc(ed ? ed.scoreValue : '') + '" placeholder="8.27 / 10" /></div>' +
+        '<div class="form-group full"><label class="form-label">Additional Details</label><input type="text" class="form-control" id="ed-det" value="' + RS.ui.esc(ed ? ed.additionalDetails : '') + '" /></div>' +
+        '<div class="form-group full"><label class="checkbox-row"><input type="checkbox" id="ed-vis"' + (!ed || ed.isVisibleByDefault !== false ? ' checked' : '') + ' /> Show by default in new resume drafts</label></div>' +
+      '</div>',
+      '<button class="btn" onclick="RS.ui.closeModal()">Cancel</button><button class="btn btn-primary" id="ed-save-btn" onclick="RS.education.save(\'' + (eduId || '') + '\')">Save</button>'
+    );
+  },
+
+  save: function (eduId) {
+    var btn = document.getElementById('ed-save-btn');
+    var payload = {
+      id: eduId || undefined,
+      degree: document.getElementById('ed-deg').value.trim(),
+      institution: document.getElementById('ed-inst').value.trim(),
+      universityOrBoard: document.getElementById('ed-board').value.trim(),
+      specialization: document.getElementById('ed-spec').value.trim(),
+      startYear: document.getElementById('ed-sy').value.trim(),
+      passingYear: document.getElementById('ed-py').value.trim(),
+      scoreType: document.getElementById('ed-stype').value,
+      scoreValue: document.getElementById('ed-sval').value.trim(),
+      additionalDetails: document.getElementById('ed-det').value.trim(),
+      isVisibleByDefault: document.getElementById('ed-vis').checked
+    };
+    RS.ui.withBusyButton(btn, 'Saving...', function () {
+      return RS.api.authed('apiSaveEducation', payload).then(function (res) {
+        RS.state.master.education = res.data.education;
+        RS.ui.closeModal();
+        RS.education.renderList();
+        RS.ui.toast('Education record saved.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  move: function (eduId, dir) {
+    var list = (RS.state.master.education || []).slice().sort(function (a, b) { return a.sortOrder - b.sortOrder; });
+    var idx = list.findIndex(function (x) { return x.id === eduId; });
+    var target = idx + dir;
+    if (idx < 0 || target < 0 || target >= list.length) return;
+    var tmp = list[idx]; list[idx] = list[target]; list[target] = tmp;
+    RS.api.authed('apiReorderEducation', list.map(function (x) { return x.id; })).then(function (res) {
+      RS.state.master.education = res.data.education;
+      RS.education.renderList();
+    }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+  },
+
+  remove: function (eduId, label) {
+    RS.ui.confirm('Delete Education?', 'Delete <strong>' + RS.ui.esc(label) + '</strong>?', 'Delete', true).then(function (ok) {
+      if (!ok) return;
+      RS.api.authed('apiDeleteEducation', eduId).then(function (res) {
+        RS.state.master.education = res.data.education;
+        RS.education.renderList();
+        RS.ui.toast('Education record deleted.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  }
+};
+</script>

@@ -1,0 +1,174 @@
+<!-- Certifications.html -->
+<section id="view-certifications" class="app-view">
+  <div class="section-toolbar">
+    <div class="toolbar-filters">
+      <input type="search" class="form-control" style="max-width:260px;" id="cert-search" placeholder="Search certifications, issuers..." oninput="RS.certifications.renderList()" />
+      <select class="form-control" style="max-width:190px;" id="cert-issuer-filter" onchange="RS.certifications.renderList()">
+        <option value="">All Organizations</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="RS.certifications.openModal()"><i data-lucide="plus"></i><span>Add Certificate</span></button>
+  </div>
+  <div id="certifications-grid" class="grid-2"></div>
+</section>
+
+<script>
+window.RS_VIEWS = window.RS_VIEWS || {};
+window.RS_VIEWS.certifications = {
+  title: 'Certifications Library',
+  subtitle: 'Certificates, Google Drive PDF/image storage, and verification hyperlinks',
+  render: function (params) {
+    RS.certifications.populateFilters();
+    RS.certifications.renderList();
+    if (params && params.action === 'new') RS.certifications.openModal();
+  }
+};
+
+RS.certifications = {
+  _pendingFile: null,
+  _removeFile: false,
+
+  populateFilters: function () {
+    var issuers = {};
+    (RS.state.master.certifications || []).forEach(function (c) {
+      if (c.issuingOrganization) issuers[c.issuingOrganization] = true;
+    });
+    var sel = document.getElementById('cert-issuer-filter');
+    var prev = sel.value;
+    sel.innerHTML = '<option value="">All Organizations</option>' + Object.keys(issuers).sort().map(function (org) {
+      return '<option value="' + RS.ui.esc(org) + '">' + RS.ui.esc(org) + '</option>';
+    }).join('');
+    sel.value = prev;
+  },
+
+  renderList: function () {
+    var list = (RS.state.master.certifications || []).slice();
+    var q = (document.getElementById('cert-search').value || '').trim().toLowerCase();
+    var issuer = document.getElementById('cert-issuer-filter').value;
+
+    var filtered = list.filter(function (c) {
+      if (issuer && c.issuingOrganization !== issuer) return false;
+      if (q && (c.name + ' ' + c.issuingOrganization + ' ' + c.credentialId).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+
+    var grid = document.getElementById('certifications-grid');
+    if (filtered.length === 0) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><h3>No Certifications Added</h3><p>Store certificates, credential IDs, verification links, and Drive certificate files.</p><button class="btn btn-primary" onclick="RS.certifications.openModal()">Add Certificate</button></div>';
+      RS.ui.refreshIcons();
+      return;
+    }
+
+    grid.innerHTML = filtered.map(function (c) {
+      return '<div class="card">' +
+        '<div class="card-header" style="margin-bottom:8px;">' +
+          '<div>' +
+            '<h3 class="card-title">' + RS.ui.esc(c.name) + '</h3>' +
+            '<div class="text-sm muted mt-2">' + RS.ui.esc(c.issuingOrganization) + (c.issueDate ? ' · Issued ' + RS.ui.esc(c.issueDate) : '') + '</div>' +
+          '</div>' +
+          '<div style="display:flex; gap:4px;">' +
+            '<button class="icon-btn" onclick="RS.certifications.openModal(\'' + c.id + '\')" title="Edit"><i data-lucide="pencil"></i></button>' +
+            '<button class="icon-btn" onclick="RS.certifications.remove(\'' + c.id + '\', \'' + RS.ui.esc(c.name) + '\')" title="Delete"><i data-lucide="trash-2"></i></button>' +
+          '</div>' +
+        '</div>' +
+        (c.credentialId ? '<div class="text-xs muted">Credential ID: ' + RS.ui.esc(c.credentialId) + '</div>' : '') +
+        (c.description ? '<p class="text-sm muted mt-2">' + RS.ui.esc(c.description) + '</p>' : '') +
+        '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">' +
+          (c.verificationUrl ? '<a class="btn btn-xs" href="' + RS.ui.esc(c.verificationUrl) + '" target="_blank" rel="noopener"><i data-lucide="external-link"></i><span>Verify Link</span></a>' : '') +
+          (c.driveFileId ? '<button class="btn btn-xs" onclick="RS.certifications.openFile(\'' + c.driveFileId + '\')"><i data-lucide="file-text"></i><span>Open File</span></button>' : '') +
+          (c.driveFileId ? '<button class="btn btn-xs" onclick="RS.certifications.downloadFile(\'' + c.driveFileId + '\')"><i data-lucide="download"></i><span>Download</span></button>' : '') +
+        '</div>' +
+      '</div>';
+    }).join('');
+    RS.ui.refreshIcons();
+  },
+
+  openFile: function (fileId) {
+    RS.api.authed('apiGetDriveFileBase64', fileId).then(function (res) {
+      var f = res.data;
+      if (f.mimeType === 'application/pdf') {
+        RS.ui.openPdfModal(f.base64Data, f.fileName, f.fileName);
+      } else {
+        RS.ui.openModal(f.fileName, '<img src="data:' + f.mimeType + ';base64,' + f.base64Data + '" style="max-width:100%; border-radius:8px;" />', '<button class="btn" onclick="RS.ui.closeModal()">Close</button>');
+      }
+    }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+  },
+
+  downloadFile: function (fileId) {
+    RS.api.authed('apiGetDriveFileBase64', fileId).then(function (res) {
+      RS.files.downloadBase64(res.data.base64Data, res.data.fileName, res.data.mimeType);
+    }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+  },
+
+  openModal: function (certId) {
+    RS.certifications._pendingFile = null;
+    RS.certifications._removeFile = false;
+    var c = certId ? (RS.state.master.certifications || []).filter(function (x) { return x.id === certId; })[0] : null;
+    RS.ui.openModal(
+      c ? 'Edit Certificate' : 'Add Certificate',
+      '<div class="form-grid">' +
+        '<div class="form-group full"><label class="form-label">Certificate Name <span class="req">*</span></label><input type="text" class="form-control" id="cf-name" required value="' + RS.ui.esc(c ? c.name : '') + '" placeholder="e.g., Microsoft Data Analyst 101" /></div>' +
+        '<div class="form-group"><label class="form-label">Issuing Organization <span class="req">*</span></label><input type="text" class="form-control" id="cf-org" required value="' + RS.ui.esc(c ? c.issuingOrganization : '') + '" placeholder="e.g., Simplilearn SkillUp" /></div>' +
+        '<div class="form-group"><label class="form-label">Credential ID</label><input type="text" class="form-control" id="cf-cred" value="' + RS.ui.esc(c ? c.credentialId : '') + '" /></div>' +
+        '<div class="form-group"><label class="form-label">Issue Date</label><input type="text" class="form-control" id="cf-issue" value="' + RS.ui.esc(c ? c.issueDate : '') + '" placeholder="2026-03" /></div>' +
+        '<div class="form-group"><label class="form-label">Expiry Date (Optional)</label><input type="text" class="form-control" id="cf-exp" value="' + RS.ui.esc(c ? c.expiryDate : '') + '" /></div>' +
+        '<div class="form-group full"><label class="form-label">Verification URL (Included in Soft/Hard PDFs)</label><input type="text" class="form-control" id="cf-url" value="' + RS.ui.esc(c ? c.verificationUrl : '') + '" placeholder="https://..." /></div>' +
+        '<div class="form-group full"><label class="form-label">Certificate PDF or Image (Saved to Google Drive)</label>' +
+          '<input type="file" class="form-control" accept="application/pdf,image/*" onchange="RS.certifications.handleFile(this)" />' +
+          (c && c.fileName ? '<div class="text-xs muted mt-2">Stored: ' + RS.ui.esc(c.fileName) + ' <button type="button" class="btn btn-xs" onclick="RS.certifications._removeFile=true; this.parentElement.textContent=\'File will be removed on save.\'">Remove</button></div>' : '') +
+        '</div>' +
+        '<div class="form-group full"><label class="form-label">Description</label><textarea class="form-control" id="cf-desc" style="min-height:66px;">' + RS.ui.esc(c ? c.description : '') + '</textarea></div>' +
+      '</div>',
+      '<button class="btn" onclick="RS.ui.closeModal()">Cancel</button><button class="btn btn-primary" id="cf-save-btn" onclick="RS.certifications.save(\'' + (certId || '') + '\')">Save Certificate</button>'
+    );
+  },
+
+  handleFile: function (input) {
+    if (!input.files || !input.files[0]) return;
+    RS.files.readFileAsBase64(input.files[0]).then(function (obj) {
+      RS.certifications._pendingFile = obj;
+    }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+  },
+
+  save: function (certId) {
+    var btn = document.getElementById('cf-save-btn');
+    var existing = certId ? (RS.state.master.certifications || []).filter(function (x) { return x.id === certId; })[0] : null;
+    var payload = {
+      id: certId || undefined,
+      name: document.getElementById('cf-name').value.trim(),
+      issuingOrganization: document.getElementById('cf-org').value.trim(),
+      credentialId: document.getElementById('cf-cred').value.trim(),
+      issueDate: document.getElementById('cf-issue').value.trim(),
+      expiryDate: document.getElementById('cf-exp').value.trim(),
+      verificationUrl: document.getElementById('cf-url').value.trim(),
+      description: document.getElementById('cf-desc').value.trim(),
+      driveFileId: existing ? existing.driveFileId : '',
+      fileName: existing ? existing.fileName : '',
+      fileMimeType: existing ? existing.fileMimeType : '',
+      removeFile: RS.certifications._removeFile,
+      fileUpload: RS.certifications._pendingFile
+    };
+    RS.ui.withBusyButton(btn, 'Saving...', function () {
+      return RS.api.authed('apiSaveCertification', payload).then(function (res) {
+        RS.state.master.certifications = res.data.certifications;
+        RS.ui.closeModal();
+        RS.certifications.populateFilters();
+        RS.certifications.renderList();
+        RS.ui.toast('Certification saved.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  remove: function (certId, name) {
+    RS.ui.confirm('Delete Certificate?', 'Delete <strong>' + RS.ui.esc(name) + '</strong>?', 'Delete', true).then(function (ok) {
+      if (!ok) return;
+      RS.api.authed('apiDeleteCertification', certId).then(function (res) {
+        RS.state.master.certifications = res.data.certifications;
+        RS.certifications.populateFilters();
+        RS.certifications.renderList();
+        RS.ui.toast('Certificate deleted.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  }
+};
+</script>

@@ -1,0 +1,177 @@
+<!-- CustomSections.html -->
+<section id="view-custom" class="app-view">
+  <div class="section-toolbar">
+    <div class="text-sm muted">Build reusable sections such as Languages, Workshops, Relevant Coursework, Awards, or Professional Summary.</div>
+    <button class="btn btn-primary" onclick="RS.customSections.openSectionModal()"><i data-lucide="plus"></i><span>Create Custom Section</span></button>
+  </div>
+  <div id="custom-sections-list" style="display:flex; flex-direction:column; gap:14px;"></div>
+</section>
+
+<script>
+window.RS_VIEWS = window.RS_VIEWS || {};
+window.RS_VIEWS.custom = {
+  title: 'Custom Section Builder',
+  subtitle: 'Create reusable sections and multi-entry items across resume profiles',
+  render: function () { RS.customSections.renderList(); }
+};
+
+RS.customSections = {
+  renderList: function () {
+    var secs = (RS.state.master.customSections || []).slice().sort(function (a, b) { return a.sortOrder - b.sortOrder; });
+    var items = (RS.state.master.customSectionItems || []).slice().sort(function (a, b) { return a.sortOrder - b.sortOrder; });
+    var el = document.getElementById('custom-sections-list');
+
+    if (secs.length === 0) {
+      el.innerHTML = '<div class="empty-state"><h3>No Custom Sections</h3><p>Add sections like Languages, Workshops, Relevant Coursework, Awards, or Additional Information.</p><button class="btn btn-primary" onclick="RS.customSections.openSectionModal()">Create Custom Section</button></div>';
+      RS.ui.refreshIcons();
+      return;
+    }
+
+    el.innerHTML = secs.map(function (sec, idx) {
+      var secItems = items.filter(function (i) { return i.sectionId === sec.id; });
+      return '<div class="card">' +
+        '<div class="card-header">' +
+          '<div>' +
+            '<div style="display:flex; align-items:center; gap:8px;">' +
+              '<h3 class="card-title">' + RS.ui.esc(sec.title) + '</h3>' +
+              '<span class="badge ' + (sec.isEnabled ? 'badge-success' : '') + '">' + (sec.isEnabled ? 'Enabled' : 'Disabled') + '</span>' +
+              '<span class="badge">' + secItems.length + ' item(s)</span>' +
+            '</div>' +
+            (sec.description ? '<p class="card-subtitle">' + RS.ui.esc(sec.description) + '</p>' : '') +
+          '</div>' +
+          '<div style="display:flex; gap:4px; align-items:center;">' +
+            (idx > 0 ? '<button class="icon-btn" onclick="RS.customSections.moveSection(\'' + sec.id + '\', -1)" title="Move Up"><i data-lucide="arrow-up"></i></button>' : '') +
+            (idx < secs.length - 1 ? '<button class="icon-btn" onclick="RS.customSections.moveSection(\'' + sec.id + '\', 1)" title="Move Down"><i data-lucide="arrow-down"></i></button>' : '') +
+            '<button class="btn btn-xs" onclick="RS.customSections.openItemModal(\'' + sec.id + '\')"><i data-lucide="plus"></i><span>Add Entry</span></button>' +
+            '<button class="icon-btn" onclick="RS.customSections.openSectionModal(\'' + sec.id + '\')" title="Rename / Edit"><i data-lucide="pencil"></i></button>' +
+            '<button class="icon-btn" onclick="RS.customSections.deleteSection(\'' + sec.id + '\', \'' + RS.ui.esc(sec.title) + '\')" title="Delete Section"><i data-lucide="trash-2"></i></button>' +
+          '</div>' +
+        '</div>' +
+        (secItems.length === 0 ? '<div class="text-sm muted">No entries added yet.</div>' :
+          '<div style="display:flex; flex-direction:column; gap:8px;">' +
+          secItems.map(function (it) {
+            return '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg-subtle);">' +
+              '<div>' +
+                '<div class="font-semibold">' + RS.ui.esc(it.title) + (it.dateRange ? ' <span class="text-xs muted">(' + RS.ui.esc(it.dateRange) + ')</span>' : '') + '</div>' +
+                (it.subtitle ? '<div class="text-xs muted">' + RS.ui.esc(it.subtitle) + '</div>' : '') +
+                (it.description ? '<div class="text-sm mt-2">' + RS.ui.esc(it.description) + '</div>' : '') +
+              '</div>' +
+              '<div style="display:flex; gap:4px;">' +
+                '<button class="icon-btn" onclick="RS.customSections.openItemModal(\'' + sec.id + '\', \'' + it.id + '\')" title="Edit"><i data-lucide="pencil"></i></button>' +
+                '<button class="icon-btn" onclick="RS.customSections.deleteItem(\'' + it.id + '\')" title="Delete"><i data-lucide="trash-2"></i></button>' +
+              '</div>' +
+            '</div>';
+          }).join('') +
+          '</div>') +
+      '</div>';
+    }).join('');
+    RS.ui.refreshIcons();
+  },
+
+  openSectionModal: function (secId) {
+    var sec = secId ? (RS.state.master.customSections || []).filter(function (s) { return s.id === secId; })[0] : null;
+    RS.ui.openModal(
+      sec ? 'Edit Custom Section' : 'New Custom Section',
+      '<div class="form-group"><label class="form-label">Section Title <span class="req">*</span></label><input type="text" class="form-control" id="cs-title" value="' + RS.ui.esc(sec ? sec.title : '') + '" placeholder="e.g., Languages, Workshops, Coursework" /></div>' +
+      '<div class="form-group"><label class="form-label">Description</label><input type="text" class="form-control" id="cs-desc" value="' + RS.ui.esc(sec ? sec.description : '') + '" /></div>' +
+      '<label class="checkbox-row"><input type="checkbox" id="cs-enabled"' + (!sec || sec.isEnabled ? ' checked' : '') + ' /> Enable by default</label>',
+      '<button class="btn" onclick="RS.ui.closeModal()">Cancel</button><button class="btn btn-primary" id="cs-save-btn" onclick="RS.customSections.saveSection(\'' + (secId || '') + '\')">Save Section</button>',
+      'modal-sm'
+    );
+  },
+
+  saveSection: function (secId) {
+    var btn = document.getElementById('cs-save-btn');
+    var payload = {
+      id: secId || undefined,
+      title: document.getElementById('cs-title').value.trim(),
+      description: document.getElementById('cs-desc').value.trim(),
+      isEnabled: document.getElementById('cs-enabled').checked
+    };
+    RS.ui.withBusyButton(btn, 'Saving...', function () {
+      return RS.api.authed('apiSaveCustomSection', payload).then(function (res) {
+        RS.state.master.customSections = res.data.customData.sections;
+        RS.state.master.customSectionItems = res.data.customData.items;
+        RS.ui.closeModal();
+        RS.customSections.renderList();
+        RS.ui.toast('Custom section saved.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  deleteSection: function (secId, title) {
+    RS.ui.confirm('Delete Custom Section?', 'Delete section <strong>' + RS.ui.esc(title) + '</strong> and all its items?', 'Delete', true).then(function (ok) {
+      if (!ok) return;
+      RS.api.authed('apiDeleteCustomSection', secId).then(function (res) {
+        RS.state.master.customSections = res.data.customData.sections;
+        RS.state.master.customSectionItems = res.data.customData.items;
+        RS.customSections.renderList();
+        RS.ui.toast('Section deleted.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  openItemModal: function (secId, itemId) {
+    var it = itemId ? (RS.state.master.customSectionItems || []).filter(function (i) { return i.id === itemId; })[0] : null;
+    RS.ui.openModal(
+      it ? 'Edit Entry' : 'Add Entry',
+      '<div class="form-grid">' +
+        '<div class="form-group full"><label class="form-label">Title <span class="req">*</span></label><input type="text" class="form-control" id="csi-title" value="' + RS.ui.esc(it ? it.title : '') + '" placeholder="e.g., English (Fluent), AWS Cloud Workshop" /></div>' +
+        '<div class="form-group"><label class="form-label">Subtitle / Issuer</label><input type="text" class="form-control" id="csi-sub" value="' + RS.ui.esc(it ? it.subtitle : '') + '" /></div>' +
+        '<div class="form-group"><label class="form-label">Date / Year</label><input type="text" class="form-control" id="csi-date" value="' + RS.ui.esc(it ? it.dateRange : '') + '" /></div>' +
+        '<div class="form-group full"><label class="form-label">URL (Optional)</label><input type="text" class="form-control" id="csi-url" value="' + RS.ui.esc(it ? it.url : '') + '" /></div>' +
+        '<div class="form-group full"><label class="form-label">Description</label><textarea class="form-control" id="csi-desc" style="min-height:60px;">' + RS.ui.esc(it ? it.description : '') + '</textarea></div>' +
+        '<div class="form-group full"><label class="form-label">Bullet Points (one per line)</label><textarea class="form-control" id="csi-bullets" style="min-height:80px;">' + RS.ui.esc(it && it.bullets ? it.bullets.join('\n') : '') + '</textarea></div>' +
+      '</div>',
+      '<button class="btn" onclick="RS.ui.closeModal()">Cancel</button><button class="btn btn-primary" id="csi-save-btn" onclick="RS.customSections.saveItem(\'' + secId + '\', \'' + (itemId || '') + '\')">Save Entry</button>'
+    );
+  },
+
+  saveItem: function (secId, itemId) {
+    var btn = document.getElementById('csi-save-btn');
+    var payload = {
+      id: itemId || undefined,
+      sectionId: secId,
+      title: document.getElementById('csi-title').value.trim(),
+      subtitle: document.getElementById('csi-sub').value.trim(),
+      dateRange: document.getElementById('csi-date').value.trim(),
+      url: document.getElementById('csi-url').value.trim(),
+      description: document.getElementById('csi-desc').value.trim(),
+      bullets: document.getElementById('csi-bullets').value
+    };
+    RS.ui.withBusyButton(btn, 'Saving...', function () {
+      return RS.api.authed('apiSaveCustomSectionItem', payload).then(function (res) {
+        RS.state.master.customSections = res.data.customData.sections;
+        RS.state.master.customSectionItems = res.data.customData.items;
+        RS.ui.closeModal();
+        RS.customSections.renderList();
+        RS.ui.toast('Entry saved.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  deleteItem: function (itemId) {
+    RS.ui.confirm('Delete Entry?', 'Remove this entry from the custom section?', 'Delete', true).then(function (ok) {
+      if (!ok) return;
+      RS.api.authed('apiDeleteCustomSectionItem', itemId).then(function (res) {
+        RS.state.master.customSections = res.data.customData.sections;
+        RS.state.master.customSectionItems = res.data.customData.items;
+        RS.customSections.renderList();
+        RS.ui.toast('Entry deleted.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  moveSection: function (secId, dir) {
+    var secs = (RS.state.master.customSections || []).slice().sort(function (a, b) { return a.sortOrder - b.sortOrder; });
+    var idx = secs.findIndex(function (s) { return s.id === secId; });
+    var target = idx + dir;
+    if (idx < 0 || target < 0 || target >= secs.length) return;
+    var tmp = secs[idx]; secs[idx] = secs[target]; secs[target] = tmp;
+    RS.api.authed('apiReorderCustomSections', secs.map(function (s) { return s.id; })).then(function (res) {
+      RS.state.master.customSections = res.data.customData.sections;
+      RS.customSections.renderList();
+    }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+  }
+};
+</script>

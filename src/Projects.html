@@ -1,0 +1,250 @@
+<!-- Projects.html -->
+<section id="view-projects" class="app-view">
+  <div class="section-toolbar">
+    <div class="toolbar-filters">
+      <input type="search" class="form-control" style="max-width:240px;" id="proj-search" placeholder="Search projects, tech..." oninput="RS.projects.renderList()" />
+      <select class="form-control" style="max-width:180px;" id="proj-cat-filter" onchange="RS.projects.renderList()">
+        <option value="">All Categories</option>
+      </select>
+      <select class="form-control" style="max-width:170px;" id="proj-tech-filter" onchange="RS.projects.renderList()">
+        <option value="">All Technologies</option>
+      </select>
+      <select class="form-control" style="max-width:165px;" id="proj-sort" onchange="RS.projects.renderList()">
+        <option value="order">Manual Order</option>
+        <option value="newest">Newest First</option>
+        <option value="featured">Featured First</option>
+        <option value="used">Most Used</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="RS.projects.openModal()"><i data-lucide="folder-plus"></i><span>Add Project</span></button>
+  </div>
+
+  <div id="projects-grid" class="grid-2"></div>
+</section>
+
+<script>
+window.RS_VIEWS = window.RS_VIEWS || {};
+window.RS_VIEWS.projects = {
+  title: 'Projects Library',
+  subtitle: 'Centralized portfolio of projects with bullet points, tech stacks & links',
+  render: function (params) {
+    RS.projects.populateFilters();
+    RS.projects.renderList();
+    if (params && params.action === 'new') RS.projects.openModal();
+  }
+};
+
+RS.projects = {
+  _pendingImage: null,
+  _removeImage: false,
+
+  populateFilters: function () {
+    var list = RS.state.master.projects || [];
+    var cats = {};
+    var techs = {};
+    list.forEach(function (p) {
+      if (p.category) cats[p.category] = true;
+      (p.technologies || []).forEach(function (t) { techs[t] = true; });
+    });
+    var catSel = document.getElementById('proj-cat-filter');
+    var prevCat = catSel.value;
+    catSel.innerHTML = '<option value="">All Categories</option>' + Object.keys(cats).sort().map(function (c) {
+      return '<option value="' + RS.ui.esc(c) + '">' + RS.ui.esc(c) + '</option>';
+    }).join('');
+    catSel.value = prevCat;
+
+    var techSel = document.getElementById('proj-tech-filter');
+    var prevTech = techSel.value;
+    techSel.innerHTML = '<option value="">All Technologies</option>' + Object.keys(techs).sort().map(function (t) {
+      return '<option value="' + RS.ui.esc(t) + '">' + RS.ui.esc(t) + '</option>';
+    }).join('');
+    techSel.value = prevTech;
+  },
+
+  renderList: function () {
+    var list = (RS.state.master.projects || []).slice();
+    var q = (document.getElementById('proj-search').value || '').trim().toLowerCase();
+    var cat = document.getElementById('proj-cat-filter').value;
+    var tech = document.getElementById('proj-tech-filter').value;
+    var sort = document.getElementById('proj-sort').value;
+
+    var filtered = list.filter(function (p) {
+      if (cat && p.category !== cat) return false;
+      if (tech && (p.technologies || []).indexOf(tech) === -1) return false;
+      if (q) {
+        var hay = [p.title, p.description, p.category, p.role].concat(p.technologies || []).concat(p.bullets || []).join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    if (sort === 'newest') filtered.sort(function (a, b) { return String(b.startDate || '').localeCompare(String(a.startDate || '')); });
+    else if (sort === 'featured') filtered.sort(function (a, b) { return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0); });
+    else if (sort === 'used') filtered.sort(function (a, b) { return (b.usageCount || 0) - (a.usageCount || 0); });
+
+    var grid = document.getElementById('projects-grid');
+    if (filtered.length === 0) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><h3>No Projects Found</h3><p>Add your academic, freelance, or personal projects once so you can select them into any resume profile.</p><button class="btn btn-primary" onclick="RS.projects.openModal()">Add First Project</button></div>';
+      RS.ui.refreshIcons();
+      return;
+    }
+
+    grid.innerHTML = filtered.map(function (p) {
+      var dateLabel = p.startDate ? (p.startDate + ' – ' + (p.isOngoing ? 'Present' : (p.endDate || ''))) : '';
+      return '<div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">' +
+        '<div>' +
+          '<div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">' +
+            '<div>' +
+              '<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
+                '<h3 class="card-title">' + RS.ui.esc(p.title) + '</h3>' +
+                (p.isFeatured ? '<span class="badge badge-accent">★ Featured</span>' : '') +
+              '</div>' +
+              '<div class="text-xs muted mt-2">' + RS.ui.esc(p.category) + (p.role ? ' · ' + RS.ui.esc(p.role) : '') + (dateLabel ? ' · ' + RS.ui.esc(dateLabel) : '') + '</div>' +
+            '</div>' +
+            '<span class="badge">' + RS.ui.esc(p.projectStatus || (p.isOngoing ? 'Ongoing' : 'Completed')) + '</span>' +
+          '</div>' +
+          (p.technologies && p.technologies.length ? '<div class="chip-list mt-3">' + p.technologies.map(function (t) { return '<span class="badge">' + RS.ui.esc(t) + '</span>'; }).join('') + '</div>' : '') +
+          (p.bullets && p.bullets.length ? '<ul style="margin:10px 0 0; padding-left:18px; font-size:13px; color:var(--text-secondary);">' + p.bullets.slice(0, 3).map(function (b) { return '<li>' + RS.ui.esc(b) + '</li>'; }).join('') + '</ul>' : (p.description ? '<p class="text-sm muted mt-3">' + RS.ui.esc(p.description) + '</p>' : '')) +
+        '</div>' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px solid var(--border); padding-top:10px;">' +
+          '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+            (p.githubUrl ? '<a class="btn btn-xs" href="' + RS.ui.esc(p.githubUrl) + '" target="_blank" rel="noopener"><i data-lucide="github"></i><span>GitHub</span></a>' : '') +
+            (p.liveDemoUrl ? '<a class="btn btn-xs" href="' + RS.ui.esc(p.liveDemoUrl) + '" target="_blank" rel="noopener"><i data-lucide="external-link"></i><span>Live</span></a>' : '') +
+            '<button class="btn btn-xs" onclick="RS.projects.viewDetails(\'' + p.id + '\')">Details</button>' +
+          '</div>' +
+          '<div style="display:flex; gap:4px;">' +
+            '<button class="icon-btn" onclick="RS.projects.duplicate(\'' + p.id + '\')" title="Duplicate"><i data-lucide="copy"></i></button>' +
+            '<button class="icon-btn" onclick="RS.projects.openModal(\'' + p.id + '\')" title="Edit"><i data-lucide="pencil"></i></button>' +
+            '<button class="icon-btn" onclick="RS.projects.remove(\'' + p.id + '\', \'' + RS.ui.esc(p.title) + '\')" title="Delete"><i data-lucide="trash-2"></i></button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    RS.ui.refreshIcons();
+  },
+
+  viewDetails: function (projId) {
+    var p = (RS.state.master.projects || []).filter(function (x) { return x.id === projId; })[0];
+    if (!p) return;
+    RS.ui.openModal(
+      p.title,
+      '<div class="chip-list mb-3"><span class="badge badge-accent">' + RS.ui.esc(p.category) + '</span><span class="badge">' + RS.ui.esc(p.projectStatus) + '</span>' + (p.teamSize ? '<span class="badge">Team: ' + RS.ui.esc(p.teamSize) + '</span>' : '') + '<span class="badge">Used in ' + (p.usageCount || 0) + ' PDFs</span></div>' +
+      (p.description ? '<p>' + RS.ui.esc(p.description) + '</p>' : '') +
+      (p.bullets.length ? '<strong>Resume Bullet Points</strong><ul>' + p.bullets.map(function (b) { return '<li>' + RS.ui.esc(b) + '</li>'; }).join('') + '</ul>' : '') +
+      (p.keyAchievements && p.keyAchievements.length ? '<strong>Key Achievements</strong><ul>' + p.keyAchievements.map(function (a) { return '<li>' + RS.ui.esc(a) + '</li>'; }).join('') + '</ul>' : '') +
+      (p.imageFileId ? '<div class="mt-3"><button class="btn btn-sm" onclick="RS.projects.previewImage(\'' + p.imageFileId + '\')"><i data-lucide="image"></i><span>View Uploaded Project Image</span></button></div>' : ''),
+      '<button class="btn" onclick="RS.ui.closeModal()">Close</button><button class="btn btn-primary" onclick="RS.projects.openModal(\'' + p.id + '\')">Edit Project</button>'
+    );
+  },
+
+  previewImage: function (fileId) {
+    RS.api.authed('apiGetDriveFileBase64', fileId).then(function (res) {
+      var f = res.data;
+      RS.ui.openModal(f.fileName, '<img src="data:' + f.mimeType + ';base64,' + f.base64Data + '" style="max-width:100%; border-radius:8px;" />', '<button class="btn" onclick="RS.ui.closeModal()">Close</button>');
+    }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+  },
+
+  openModal: function (projId) {
+    RS.projects._pendingImage = null;
+    RS.projects._removeImage = false;
+    var p = projId ? (RS.state.master.projects || []).filter(function (x) { return x.id === projId; })[0] : null;
+    var cats = ['Web Development', 'Data Analytics', 'Python Development', 'AI/ML', 'Desktop Applications', 'Mobile App', 'Other'];
+    if (p && p.category && cats.indexOf(p.category) === -1) cats.unshift(p.category);
+
+    RS.ui.openModal(
+      p ? 'Edit Project' : 'Add Project',
+      '<form id="proj-modal-form">' +
+        '<div class="form-grid">' +
+          '<div class="form-group full"><label class="form-label">Project Title <span class="req">*</span></label><input type="text" class="form-control" id="pf-title" required value="' + RS.ui.esc(p ? p.title : '') + '" placeholder="e.g., CampusHub — College Venue Booking & Management System" /></div>' +
+          '<div class="form-group"><label class="form-label">Category</label><input list="proj-cat-datalist" class="form-control" id="pf-cat" value="' + RS.ui.esc(p ? p.category : 'Web Development') + '" /><datalist id="proj-cat-datalist">' + cats.map(function (c) { return '<option value="' + RS.ui.esc(c) + '">'; }).join('') + '</datalist></div>' +
+          '<div class="form-group"><label class="form-label">Role</label><input type="text" class="form-control" id="pf-role" value="' + RS.ui.esc(p ? p.role : '') + '" placeholder="Full-Stack Developer" /></div>' +
+          '<div class="form-group"><label class="form-label">Team Size</label><input type="text" class="form-control" id="pf-team" value="' + RS.ui.esc(p ? p.teamSize : '') + '" placeholder="Solo or 3 members" /></div>' +
+          '<div class="form-group"><label class="form-label">Project Status</label><select class="form-control" id="pf-status">' + ['Completed', 'In Progress', 'Maintained', 'Prototype'].map(function (s) { return '<option' + (p && p.projectStatus === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>' +
+          '<div class="form-group"><label class="form-label">Start Date</label><input type="text" class="form-control" id="pf-start" value="' + RS.ui.esc(p ? p.startDate : '') + '" placeholder="e.g., Jan 2026 or 2026-01" /></div>' +
+          '<div class="form-group"><label class="form-label">End Date</label><input type="text" class="form-control" id="pf-end" value="' + RS.ui.esc(p ? p.endDate : '') + '" placeholder="e.g., Feb 2026" ' + (p && p.isOngoing ? 'disabled' : '') + ' />' +
+            '<label class="checkbox-row text-xs mt-2"><input type="checkbox" id="pf-ongoing"' + (p && p.isOngoing ? ' checked' : '') + ' onchange="document.getElementById(\'pf-end\').disabled=this.checked;" /> Ongoing project</label></div>' +
+          '<div class="form-group full"><label class="form-label">Technologies Used (comma-separated)</label><input type="text" class="form-control" id="pf-tech" value="' + RS.ui.esc(p && p.technologies ? p.technologies.join(', ') : '') + '" placeholder="HTML, CSS, JavaScript, Node.js, MySQL" /></div>' +
+          '<div class="form-group"><label class="form-label">GitHub URL</label><input type="text" class="form-control" id="pf-github" value="' + RS.ui.esc(p ? p.githubUrl : '') + '" placeholder="https://github.com/..." /></div>' +
+          '<div class="form-group"><label class="form-label">Live Demo URL</label><input type="text" class="form-control" id="pf-live" value="' + RS.ui.esc(p ? p.liveDemoUrl : '') + '" placeholder="https://..." /></div>' +
+          '<div class="form-group full"><label class="form-label">Short Overview</label><textarea class="form-control" id="pf-desc" style="min-height:62px;">' + RS.ui.esc(p ? p.description : '') + '</textarea></div>' +
+          '<div class="form-group full"><label class="form-label">Resume Bullet Points (one per line)</label><textarea class="form-control" id="pf-bullets" style="min-height:110px;" placeholder="Designed and developed...&#10;Automated workflow...">' + RS.ui.esc(p && p.bullets ? p.bullets.join('\n') : '') + '</textarea></div>' +
+          '<div class="form-group full"><label class="form-label">Key Achievements (one per line, optional)</label><textarea class="form-control" id="pf-ach" style="min-height:68px;">' + RS.ui.esc(p && p.keyAchievements ? p.keyAchievements.join('\n') : '') + '</textarea></div>' +
+          '<div class="form-group full"><label class="form-label">Optional Project Image</label>' +
+            '<input type="file" class="form-control" accept="image/*" onchange="RS.projects.handleImageFile(this)" />' +
+            (p && p.imageFileName ? '<div class="text-xs muted mt-2">Current: ' + RS.ui.esc(p.imageFileName) + ' <button type="button" class="btn btn-xs" onclick="RS.projects._removeImage=true; this.parentElement.textContent=\'Image will be removed on save.\'">Remove</button></div>' : '') +
+          '</div>' +
+          '<div class="form-group full"><label class="checkbox-row"><input type="checkbox" id="pf-featured"' + (p && p.isFeatured ? ' checked' : '') + ' /> Mark as Featured Project</label></div>' +
+        '</div>' +
+      '</form>',
+      '<button class="btn" onclick="RS.ui.closeModal()">Cancel</button><button class="btn btn-primary" id="pf-save-btn" onclick="RS.projects.save(\'' + (projId || '') + '\')">Save Project</button>',
+      'modal-lg'
+    );
+  },
+
+  handleImageFile: function (input) {
+    if (!input.files || !input.files[0]) return;
+    RS.files.readFileAsBase64(input.files[0]).then(function (obj) {
+      RS.projects._pendingImage = obj;
+    }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+  },
+
+  save: function (projId) {
+    var btn = document.getElementById('pf-save-btn');
+    var existing = projId ? (RS.state.master.projects || []).filter(function (x) { return x.id === projId; })[0] : null;
+    var payload = {
+      id: projId || undefined,
+      title: document.getElementById('pf-title').value.trim(),
+      category: document.getElementById('pf-cat').value.trim(),
+      role: document.getElementById('pf-role').value.trim(),
+      teamSize: document.getElementById('pf-team').value.trim(),
+      projectStatus: document.getElementById('pf-status').value,
+      startDate: document.getElementById('pf-start').value.trim(),
+      endDate: document.getElementById('pf-end').value.trim(),
+      isOngoing: document.getElementById('pf-ongoing').checked,
+      technologies: document.getElementById('pf-tech').value,
+      githubUrl: document.getElementById('pf-github').value.trim(),
+      liveDemoUrl: document.getElementById('pf-live').value.trim(),
+      description: document.getElementById('pf-desc').value.trim(),
+      bullets: document.getElementById('pf-bullets').value,
+      keyAchievements: document.getElementById('pf-ach').value,
+      isFeatured: document.getElementById('pf-featured').checked,
+      imageFileId: existing ? existing.imageFileId : '',
+      imageFileName: existing ? existing.imageFileName : '',
+      removeImage: RS.projects._removeImage,
+      imageUpload: RS.projects._pendingImage
+    };
+
+    RS.ui.withBusyButton(btn, 'Saving...', function () {
+      return RS.api.authed('apiSaveProject', payload).then(function (res) {
+        RS.state.master.projects = res.data.projects;
+        RS.ui.closeModal();
+        RS.projects.populateFilters();
+        RS.projects.renderList();
+        RS.ui.toast('Project saved to Master Library.', 'success');
+      }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+    });
+  },
+
+  duplicate: function (projId) {
+    RS.api.authed('apiDuplicateProject', projId).then(function (res) {
+      RS.state.master.projects = res.data.projects;
+      RS.projects.populateFilters();
+      RS.projects.renderList();
+      RS.ui.toast('Project duplicated.', 'success');
+    }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+  },
+
+  remove: function (projId, title) {
+    RS.ui.confirm('Delete Project?', 'Delete <strong>' + RS.ui.esc(title) + '</strong> from Master Library? Existing generated resume snapshots remain intact.', 'Delete Project', true)
+      .then(function (ok) {
+        if (!ok) return;
+        RS.api.authed('apiDeleteProject', projId).then(function (res) {
+          RS.state.master.projects = res.data.projects;
+          RS.projects.populateFilters();
+          RS.projects.renderList();
+          RS.ui.toast('Project deleted.', 'success');
+        }).catch(function (err) { RS.ui.toast(err.message, 'error'); });
+      });
+  }
+};
+</script>
