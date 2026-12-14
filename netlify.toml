@@ -1,27 +1,15 @@
 [build]
   publish = "."
 
-# Security: block public web access to backend scripts, source templates, docs, and reference PDFs
-[[redirects]]
-  from = "/src/*"
-  to = "/404"
-  status = 404
-  force = true
-
-[[redirects]]
-  from = "/dev/*"
-  to = "/404"
-  status = 404
-  force = true
-
-[[redirects]]
-  from = "/tests/*"
-  to = "/404"
-  status = 404
-  force = true
-
+# Security: block public web access to backend scripts, backup data, docs, and reference PDFs
 [[redirects]]
   from = "/*.gs"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/*.json"
   to = "/404"
   status = 404
   force = true
