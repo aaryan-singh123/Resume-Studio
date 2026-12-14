@@ -11,6 +11,7 @@ Single-user Resume Management & Smart PDF Generator powered by **Google Apps Scr
 - **`ResumeStudio_SingleFile.gs`** — Complete single-file Google Apps Script backend & Web App (`doGet` + `doPost` CORS RPC + 20-tab database initializer + Soft/Hard Copy PDF generator + Drive storage). Starts completely clean with **zero hardcoded personal or career resume data** (`aks` owner account + `AppConfig` + starter `Web Developer` & `Data Analyst` profiles only).
 - **`AKS_Resume_Data_Backup.json`** — Portable JSON backup file containing your complete resume data ready to upload into **Settings & Backup -> Import & Validate Backup JSON File** to populate Google Sheets cleanly.
 - **`index.html`** — Production frontend for **Netlify** hosting (syncs CRUD, PDFs, and Drive data directly with Google Sheets over HTTPS).
+- **`logo.png`** — Brand logo image (`512x512` PNG) used inside the Resume Studio UI and app icon on Netlify (with embedded PNG favicon fallback in `index.html` for Apps Script `/exec`).
 - **`netlify.toml`** — Netlify publish config (`publish = "."`) that returns `404` for public HTTP access to `/*.gs`, `/*.json`, `/*.pdf`, and `/*.md` files.
 - **`AKS_IT.pdf` / `AKS_IT_With Link.pdf`** — Your original reference resume PDFs.
 
@@ -34,7 +35,7 @@ Single-user Resume Management & Smart PDF Generator powered by **Google Apps Scr
 - **Option A — Direct Apps Script URL (Zero Extra Setup):** Open the `/exec` URL directly on mobile, tablet, or desktop and sign in (`aks` / `aksresume`). All CRUD updates go live to Google Sheets & Drive.
 - **Option B — Host on Netlify (`index.html`):**
   1. In `index.html`, verify `window.RS_CONFIG.gasUrl` matches your `/exec` URL.
-  2. Upload **`index.html` + `netlify.toml`** to Netlify Drop (or connect your Git repo, where `netlify.toml` automatically blocks `.gs`, `.json`, `.pdf`, and `.md` files).
+  2. Upload **`index.html` + `logo.png` + `netlify.toml`** to Netlify Drop (or connect your Git repo, where `netlify.toml` automatically blocks `.gs`, `.json`, `.pdf`, and `.md` files).
   3. Open your Netlify URL from any phone, laptop, or desktop — no backend URL prompt appears in the UI, and every edit syncs directly with Google Sheets & Drive.
 
 ### Step 3: Load Resume Data via Backup Upload
